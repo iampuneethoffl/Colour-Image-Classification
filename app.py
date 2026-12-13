@@ -504,16 +504,19 @@ def make_preview(image: Image.Image, max_width: int, max_height: int) -> Image.I
     return preview
 
 
+
 def render_probability_html(probabilities: np.ndarray) -> str:
     """Build a self-contained probability display for a Streamlit HTML frame."""
     left_items = []
     right_items = []
 
-    for index, class_name in enumerate(CLASS_NAMES):
-        percentage = float(probabilities[index]) * 100.0
+    for index, (class_name, probability) in enumerate(
+        zip(CLASS_NAMES, probabilities)
+    ):
+        percentage = float(probability) * 100.0
         safe_name = escape(class_name.title())
-        # Keep a tiny visible gold mark even for very small probabilities.
         bar_width = max(0.6, min(100.0, percentage))
+
         row = f"""
         <div class="prob-row">
             <span class="prob-name">{safe_name}</span>
@@ -523,7 +526,8 @@ def render_probability_html(probabilities: np.ndarray) -> str:
             <span class="prob-value">{percentage:.2f}%</span>
         </div>
         """
-        (left_items if index < 5 else right_items).append(row)
+
+        (left_items if index < 8 else right_items).append(row)
 
     return f"""<!DOCTYPE html>
     <html>
@@ -557,6 +561,7 @@ def render_probability_html(probabilities: np.ndarray) -> str:
       </div>
     </body>
     </html>"""
+
 
 
 # -----------------------------------------------------------------------------
