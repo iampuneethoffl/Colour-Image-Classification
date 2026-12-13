@@ -647,7 +647,7 @@ if st.session_state.active_page == "Predict":
     st.markdown(
         """
         <div class="hero">
-            <div class="hero-title">AI IMAGE RECOGNITION SYSTEM</div>
+            <div class="hero-title">COLOR IMAGE CLASSIFICATION</div>
             <div class="hero-subtitle">Upload a colour image and discover what it is!</div>
         </div>
         """,
