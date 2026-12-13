@@ -7,6 +7,7 @@ from html import escape
 
 import numpy as np
 import streamlit as st
+import streamlit.components.v1 as components
 import tensorflow as tf
 from PIL import Image, ImageOps
 
@@ -499,30 +500,58 @@ def make_preview(image: Image.Image, max_width: int, max_height: int) -> Image.I
 
 
 def render_probability_html(probabilities: np.ndarray) -> str:
-    """Create the two-column probability list used in the reference design."""
+    """Build a self-contained probability display for a Streamlit HTML frame."""
     left_items = []
     right_items = []
 
     for index, class_name in enumerate(CLASS_NAMES):
         percentage = float(probabilities[index]) * 100.0
         safe_name = escape(class_name.title())
+        # Keep a tiny visible gold mark even for very small probabilities.
+        bar_width = max(0.6, min(100.0, percentage))
         row = f"""
         <div class="prob-row">
             <span class="prob-name">{safe_name}</span>
             <div class="prob-track">
-                <div class="prob-fill" style="width:{percentage:.4f}%;"></div>
+                <div class="prob-fill" style="width:{bar_width:.4f}%;"></div>
             </div>
             <span class="prob-value">{percentage:.2f}%</span>
         </div>
         """
         (left_items if index < 5 else right_items).append(row)
 
-    return f"""
-    <div class="prob-grid">
+    return f"""<!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        * {{ box-sizing: border-box; }}
+        html, body {{ margin: 0; padding: 0; background: transparent; color: #f0eee8;
+          font-family: Arial, sans-serif; overflow: hidden; }}
+        .prob-grid {{ display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; width: 100%; }}
+        .prob-column:first-child {{ padding-right: 18px; border-right: 1px solid rgba(195,145,47,.25); }}
+        .prob-row {{ display: grid; grid-template-columns: 125px minmax(65px,1fr) 64px;
+          align-items: center; gap: 10px; min-height: 39px; margin: 2px 0; font-size: 14px; }}
+        .prob-name {{ font-weight: 650; white-space: nowrap; }}
+        .prob-value {{ color: #f6f3ec; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+        .prob-track {{ height: 14px; width: 100%; background: linear-gradient(90deg,#303033,#3b3b3d);
+          border-radius: 20px; overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,.55); }}
+        .prob-fill {{ height: 100%; background: linear-gradient(90deg,#e7b33f,#ffdc72);
+          border-radius: 20px; box-shadow: 0 0 7px rgba(245,192,74,.45); }}
+        @media (max-width: 700px) {{
+          .prob-grid {{ grid-template-columns: 1fr; }}
+          .prob-column:first-child {{ padding-right: 0; border-right: 0; }}
+          .prob-row {{ grid-template-columns: 90px minmax(45px,1fr) 55px; gap: 7px; font-size: 12px; }}
+        }}
+      </style>
+    </head>
+    <body>
+      <div class="prob-grid">
         <div class="prob-column">{''.join(left_items)}</div>
         <div class="prob-column">{''.join(right_items)}</div>
-    </div>
-    """
+      </div>
+    </body>
+    </html>"""
 
 
 # -----------------------------------------------------------------------------
@@ -769,7 +798,11 @@ if st.session_state.active_page == "Predict":
 
         if current_result_is_valid:
             probability_array = np.asarray(current_result["probabilities"], dtype=float)
-            st.markdown(render_probability_html(probability_array), unsafe_allow_html=True)
+            components.html(
+                render_probability_html(probability_array),
+                height=220,
+                scrolling=False,
+            )
         else:
             st.markdown(
                 '<div class="empty-probability">Recognize an image to view the probability of all 10 CIFAR-10 classes.</div>',
