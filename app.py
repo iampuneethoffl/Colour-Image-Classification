@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import hashlib
@@ -41,8 +42,9 @@ CLASS_NAMES = [
     "Food",
     "Electronic Devices",
     "Tree",
-    "Building"
+    "Building",
 ]
+
 
 # -----------------------------------------------------------------------------
 # THEME / STYLING
@@ -78,7 +80,6 @@ st.markdown(
         padding-bottom: 1.6rem !important;
     }
 
-    /* Sidebar proportions and background */
     section[data-testid="stSidebar"] {
         min-width: 272px !important;
         max-width: 272px !important;
@@ -128,7 +129,6 @@ st.markdown(
     .model-label { color: #d7d3cb; }
     .model-value { color: #f4f1e9; }
 
-    /* Native Streamlit buttons are used so navigation remains interactive. */
     section[data-testid="stSidebar"] .stButton button {
         min-height: 54px;
         border-radius: 13px;
@@ -167,7 +167,6 @@ st.markdown(
         padding-bottom: 4px;
     }
 
-    /* Main heading */
     .hero {
         position: relative;
         text-align: center;
@@ -216,7 +215,6 @@ st.markdown(
         line-height: 1.25;
     }
 
-    /* Gold panel cards */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         background: linear-gradient(145deg, rgba(23, 23, 24, .98), rgba(10, 10, 11, .98)) !important;
         border: 1px solid rgba(188, 139, 47, .78) !important;
@@ -262,7 +260,6 @@ st.markdown(
         line-height: 1;
     }
 
-    /* File uploader: compact dark dropzone with gold edge. */
     [data-testid="stFileUploader"] {
         margin-bottom: 7px;
     }
@@ -297,7 +294,6 @@ st.markdown(
         border-radius: 8px !important;
     }
 
-    /* Keep the uploaded image at its natural aspect ratio, scaled to fit. */
     [data-testid="stImage"] img {
         border-radius: 10px;
         object-fit: contain;
@@ -494,7 +490,17 @@ def load_model():
             "best_cnn_model.keras was not found beside app.py. "
             "Upload the trained model file to the GitHub repository root."
         )
-    return tf.keras.models.load_model(MODEL_PATH)
+
+    model = tf.keras.models.load_model(MODEL_PATH)
+
+    if model.output_shape[-1] != len(CLASS_NAMES):
+        raise ValueError(
+            f"Model has {model.output_shape[-1]} output classes, "
+            f"but app.py has {len(CLASS_NAMES)} class names. "
+            "Please upload the correct 15-class model."
+        )
+
+    return model
 
 
 def make_preview(image: Image.Image, max_width: int, max_height: int) -> Image.Image:
@@ -504,9 +510,15 @@ def make_preview(image: Image.Image, max_width: int, max_height: int) -> Image.I
     return preview
 
 
-
 def render_probability_html(probabilities: np.ndarray) -> str:
-    """Build a self-contained probability display for a Streamlit HTML frame."""
+    """Display all 15 class probabilities in two columns."""
+
+    if len(probabilities) != len(CLASS_NAMES):
+        raise ValueError(
+            f"Expected {len(CLASS_NAMES)} probabilities, "
+            f"but received {len(probabilities)}."
+        )
+
     left_items = []
     right_items = []
 
@@ -527,7 +539,10 @@ def render_probability_html(probabilities: np.ndarray) -> str:
         </div>
         """
 
-        (left_items if index < 8 else right_items).append(row)
+        if index < 8:
+            left_items.append(row)
+        else:
+            right_items.append(row)
 
     return f"""<!DOCTYPE html>
     <html>
@@ -535,22 +550,68 @@ def render_probability_html(probabilities: np.ndarray) -> str:
       <meta charset="utf-8">
       <style>
         * {{ box-sizing: border-box; }}
-        html, body {{ margin: 0; padding: 0; background: transparent; color: #f0eee8;
-          font-family: Arial, sans-serif; overflow: hidden; }}
-        .prob-grid {{ display: grid; grid-template-columns: 1fr 1fr; column-gap: 22px; width: 100%; }}
-        .prob-column:first-child {{ padding-right: 18px; border-right: 1px solid rgba(195,145,47,.25); }}
-        .prob-row {{ display: grid; grid-template-columns: 125px minmax(65px,1fr) 64px;
-          align-items: center; gap: 10px; min-height: 39px; margin: 2px 0; font-size: 14px; }}
-        .prob-name {{ font-weight: 650; white-space: nowrap; }}
-        .prob-value {{ color: #f6f3ec; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-        .prob-track {{ height: 14px; width: 100%; background: linear-gradient(90deg,#303033,#3b3b3d);
-          border-radius: 20px; overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,.55); }}
-        .prob-fill {{ height: 100%; background: linear-gradient(90deg,#e7b33f,#ffdc72);
-          border-radius: 20px; box-shadow: 0 0 7px rgba(245,192,74,.45); }}
+        html, body {{
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            color: #f0eee8;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }}
+        .prob-grid {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            column-gap: 22px;
+            width: 100%;
+        }}
+        .prob-column:first-child {{
+            padding-right: 18px;
+            border-right: 1px solid rgba(195,145,47,.25);
+        }}
+        .prob-row {{
+            display: grid;
+            grid-template-columns: 125px minmax(65px,1fr) 64px;
+            align-items: center;
+            gap: 10px;
+            min-height: 39px;
+            margin: 2px 0;
+            font-size: 14px;
+        }}
+        .prob-name {{
+            font-weight: 650;
+            white-space: nowrap;
+        }}
+        .prob-value {{
+            color: #f6f3ec;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }}
+        .prob-track {{
+            height: 14px;
+            width: 100%;
+            background: linear-gradient(90deg,#303033,#3b3b3d);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,.55);
+        }}
+        .prob-fill {{
+            height: 100%;
+            background: linear-gradient(90deg,#e7b33f,#ffdc72);
+            border-radius: 20px;
+            box-shadow: 0 0 7px rgba(245,192,74,.45);
+        }}
         @media (max-width: 700px) {{
           .prob-grid {{ grid-template-columns: 1fr; }}
-          .prob-column:first-child {{ padding-right: 0; border-right: 0; }}
-          .prob-row {{ grid-template-columns: 90px minmax(45px,1fr) 55px; gap: 7px; font-size: 12px; }}
+          .prob-column:first-child {{
+              padding-right: 0;
+              border-right: 0;
+          }}
+          .prob-row {{
+              grid-template-columns: 90px minmax(45px,1fr) 55px;
+              gap: 7px;
+              font-size: 12px;
+          }}
         }}
       </style>
     </head>
@@ -563,14 +624,12 @@ def render_probability_html(probabilities: np.ndarray) -> str:
     </html>"""
 
 
-
 # -----------------------------------------------------------------------------
 # SIDEBAR: DECORATIVE ART, NAVIGATION, MODEL DETAILS
 # -----------------------------------------------------------------------------
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Predict"
 
-# Highlight whichever navigation item is currently selected.
 if st.session_state.active_page == "Predict":
     st.markdown("""
     <style>
@@ -630,10 +689,10 @@ with st.sidebar:
         """
         <div class="model-table">
             <span class="model-label">Model</span><span>:</span><span class="model-value">CNN</span>
-            <span class="model-label">Dataset</span><span>:</span><span class="model-value">CIFAR-10</span>
-            <span class="model-label">Classes</span><span>:</span><span class="model-value">10</span>
+            <span class="model-label">Dataset</span><span>:</span><span class="model-value">CIFAR-10 + CIFAR-100</span>
+            <span class="model-label">Classes</span><span>:</span><span class="model-value">15</span>
             <span class="model-label">Input</span><span>:</span><span class="model-value">32 × 32</span>
-            <span class="model-label">Accuracy</span><span>:</span><span class="model-value">80.02%</span>
+            <span class="model-label">Accuracy</span><span>:</span><span class="model-value">71.4%</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -688,14 +747,17 @@ if st.session_state.active_page == "Predict":
             if uploaded_file is not None:
                 image_bytes = uploaded_file.getvalue()
                 image_id = hashlib.sha256(image_bytes).hexdigest()
+
                 try:
                     uploaded_image = Image.open(BytesIO(image_bytes))
                     uploaded_image = ImageOps.exif_transpose(uploaded_image).convert("RGB")
                     left_preview = make_preview(uploaded_image, 420, 245)
                     st.image(left_preview, width=left_preview.width)
+
                 except Exception as image_error:
                     st.error(f"The selected image could not be opened: {image_error}")
                     uploaded_image = None
+
             else:
                 st.markdown(
                     """
@@ -718,11 +780,31 @@ if st.session_state.active_page == "Predict":
             if recognize_clicked and uploaded_image is not None and image_id is not None:
                 try:
                     model = load_model()
+
                     with st.spinner("Analyzing image..."):
-                        model_image = uploaded_image.resize((32, 32), Image.Resampling.LANCZOS)
-                        image_array = np.asarray(model_image, dtype=np.float32) / 255.0
+                        model_image = uploaded_image.resize(
+                            (32, 32),
+                            Image.Resampling.LANCZOS,
+                        )
+
+                        image_array = np.asarray(
+                            model_image,
+                            dtype=np.float32,
+                        ) / 255.0
+
                         image_array = np.expand_dims(image_array, axis=0)
-                        raw_predictions = model.predict(image_array, verbose=0)[0]
+
+                        raw_predictions = model.predict(
+                            image_array,
+                            verbose=0,
+                        )[0]
+
+                        if len(raw_predictions) != len(CLASS_NAMES):
+                            raise ValueError(
+                                f"The model returned {len(raw_predictions)} "
+                                f"probabilities instead of {len(CLASS_NAMES)}."
+                            )
+
                         best_index = int(np.argmax(raw_predictions))
 
                         st.session_state.prediction_result = {
@@ -731,7 +813,9 @@ if st.session_state.active_page == "Predict":
                             "confidence": float(raw_predictions[best_index]) * 100.0,
                             "probabilities": raw_predictions.astype(float).tolist(),
                         }
+
                     st.rerun()
+
                 except Exception as prediction_error:
                     st.error(f"Prediction failed: {prediction_error}")
 
@@ -743,41 +827,50 @@ if st.session_state.active_page == "Predict":
             )
 
             result = st.session_state.get("prediction_result")
+
             result_is_current = (
                 result is not None
                 and image_id is not None
                 and result.get("image_id") == image_id
                 and uploaded_image is not None
+                and len(result.get("probabilities", [])) == len(CLASS_NAMES)
             )
 
             if result_is_current:
                 image_col, details_col = st.columns([0.46, 0.54], gap="small")
+
                 with image_col:
                     right_preview = make_preview(uploaded_image, 225, 245)
                     st.image(right_preview, width=right_preview.width)
+
                 with details_col:
                     st.markdown(
                         '<div class="recognition-pill">RECOGNITION RESULT</div>',
                         unsafe_allow_html=True,
                     )
+
                     st.markdown(
                         f'<div class="recognized-name">{escape(result["predicted_class"].title())}</div>',
                         unsafe_allow_html=True,
                     )
+
                     st.markdown(
                         '<div class="confidence-label">PREDICTION CONFIDENCE</div>',
                         unsafe_allow_html=True,
                     )
+
                     st.markdown(
                         f'<div class="confidence-value">{result["confidence"]:.2f}%</div>',
                         unsafe_allow_html=True,
                     )
 
                 st.markdown('<div class="result-divider"></div>', unsafe_allow_html=True)
+
                 st.markdown(
                     '<div class="success-line">✦　Image successfully analyzed!</div>',
                     unsafe_allow_html=True,
                 )
+
             else:
                 st.markdown(
                     """
@@ -790,9 +883,11 @@ if st.session_state.active_page == "Predict":
                     unsafe_allow_html=True,
                 )
 
-    # Probabilities use the latest prediction only; a newly selected file clears
-    # the old result from view until the new image is recognized.
+    # -------------------------------------------------------------------------
+    # CLASS PROBABILITIES
+    # -------------------------------------------------------------------------
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+
     with st.container(border=True):
         st.markdown(
             '<div class="probabilities-title">▥　CLASS PROBABILITIES</div>',
@@ -800,22 +895,29 @@ if st.session_state.active_page == "Predict":
         )
 
         current_result = st.session_state.get("prediction_result")
+
         current_result_is_valid = (
             current_result is not None
             and image_id is not None
             and current_result.get("image_id") == image_id
+            and len(current_result.get("probabilities", [])) == len(CLASS_NAMES)
         )
 
         if current_result_is_valid:
-            probability_array = np.asarray(current_result["probabilities"], dtype=float)
+            probability_array = np.asarray(
+                current_result["probabilities"],
+                dtype=float,
+            )
+
             components.html(
                 render_probability_html(probability_array),
-                height=220,
+                height=370,
                 scrolling=False,
             )
+
         else:
             st.markdown(
-                '<div class="empty-probability">Recognize an image to view the probability of all 10 CIFAR-10 classes.</div>',
+                '<div class="empty-probability">Recognize an image to view the probability of all 15 classes.</div>',
                 unsafe_allow_html=True,
             )
 
@@ -826,7 +928,7 @@ if st.session_state.active_page == "Predict":
 
 
 # -----------------------------------------------------------------------------
-# DISCOVER PAGE (the sidebar navigation button is functional)
+# DISCOVER PAGE
 # -----------------------------------------------------------------------------
 else:
     st.markdown(
@@ -840,15 +942,23 @@ else:
     )
 
     info_left, info_right = st.columns(2, gap="large")
+
     with info_left:
         with st.container(border=True):
-            st.markdown('<div class="discover-card-title">01　Image Input</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="discover-card-title">01　Image Input</div>',
+                unsafe_allow_html=True,
+            )
             st.markdown(
                 '<div class="discover-card-text">The uploaded colour image is converted to RGB, resized to 32 × 32 pixels, and normalized so its pixel values are between 0 and 1.</div>',
                 unsafe_allow_html=True,
             )
+
         with st.container(border=True):
-            st.markdown('<div class="discover-card-title">02　CNN Feature Extraction</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="discover-card-title">02　CNN Feature Extraction</div>',
+                unsafe_allow_html=True,
+            )
             st.markdown(
                 '<div class="discover-card-text">Convolution and pooling layers learn visual patterns such as edges, textures, shapes, and increasingly useful image features.</div>',
                 unsafe_allow_html=True,
@@ -856,15 +966,22 @@ else:
 
     with info_right:
         with st.container(border=True):
-            st.markdown('<div class="discover-card-title">03　Classification</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="discover-card-text">The final softmax layer produces a score for each of the model’s 10 trained CIFAR-10 classes. The highest score is shown as the predicted class.</div>',
+                '<div class="discover-card-title">03　Classification</div>',
                 unsafe_allow_html=True,
             )
-        with st.container(border=True):
-            st.markdown('<div class="discover-card-title">04　Model Evaluation</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="discover-card-text">The saved CNN model achieved 80.02% accuracy on the CIFAR-10 test set. Performance can vary on photographs that differ from the dataset.</div>',
+                '<div class="discover-card-text">The final softmax layer produces a probability score for each of the model’s 15 trained classes. The highest score is shown as the predicted class.</div>',
+                unsafe_allow_html=True,
+            )
+
+        with st.container(border=True):
+            st.markdown(
+                '<div class="discover-card-title">04　Model Evaluation</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                '<div class="discover-card-text">The saved CNN model achieved 71.4% accuracy on the combined 15-class test set. Performance can vary on photographs that differ from the training dataset.</div>',
                 unsafe_allow_html=True,
             )
 
