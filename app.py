@@ -11,56 +11,82 @@ st.set_page_config(
     layout="centered"
 )
 
-# Class names
+# CIFAR-10 class names
 class_names = [
     'airplane', 'automobile', 'bird', 'cat', 'deer',
     'dog', 'frog', 'horse', 'ship', 'truck'
 ]
 
-# Load trained model
+# Load trained CNN model
 @st.cache_resource
 def load_model():
-    return tf.keras.models.load_model(
-        "models/best_cnn_model.keras"
-    )
+    return tf.keras.models.load_model("best_cnn_model.keras")
 
+# Application title
 st.title("🎨 Colour Image Classification")
-st.write("Upload an image to predict its category using our CNN model.")
+st.write(
+    "Upload a colour image and let our CNN model "
+    "predict its category."
+)
 
 try:
     model = load_model()
 
     uploaded_file = st.file_uploader(
-        "Choose an image",
+        "Upload your image",
         type=["jpg", "jpeg", "png"]
     )
 
     if uploaded_file is not None:
+
         image = Image.open(uploaded_file).convert("RGB")
 
-        st.image(image, caption="Uploaded Image", use_container_width=True)
+        st.image(
+            image,
+            caption="Uploaded Image",
+            use_container_width=True
+        )
 
         if st.button("Predict Image"):
+
+            # Image preprocessing
             resized_image = image.resize((32, 32))
 
             image_array = np.array(resized_image)
             image_array = image_array.astype("float32") / 255.0
             image_array = np.expand_dims(image_array, axis=0)
 
-            predictions = model.predict(image_array, verbose=0)
+            # Model prediction
+            predictions = model.predict(
+                image_array,
+                verbose=0
+            )
 
             predicted_index = np.argmax(predictions[0])
             predicted_class = class_names[predicted_index]
             confidence = predictions[0][predicted_index] * 100
 
-            st.success(f"Predicted Class: {predicted_class.title()}")
-            st.metric("Confidence", f"{confidence:.2f}%")
+            # Display prediction
+            st.success(
+                f"Predicted Class: {predicted_class.title()}"
+            )
 
+            st.metric(
+                "Prediction Confidence",
+                f"{confidence:.2f}%"
+            )
+
+            # Display all class probabilities
             st.subheader("Class Probabilities")
 
             for i, name in enumerate(class_names):
-                st.write(f"{name.title()}: {predictions[0][i] * 100:.2f}%")
-                st.progress(float(predictions[0][i]))
+                probability = float(predictions[0][i])
+
+                st.write(
+                    f"{name.title()}: {probability * 100:.2f}%"
+                )
+
+                st.progress(probability)
 
 except Exception as error:
-    st.error(f"Application error: {error}")
+    st.error(f"Application Error: {error}")
