@@ -37,6 +37,11 @@ CLASS_NAMES = [
     "horse",
     "ship",
     "truck",
+    "Human",
+    "Food",
+    "Electronic Devices",
+    "Tree",
+    "Building"
 ]
 
 # -----------------------------------------------------------------------------
